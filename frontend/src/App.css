@@ -257,12 +257,57 @@ select:focus {
   table-layout: fixed;
 }
 
-.col-title { width: 26%; }
-.col-company { width: 16%; }
-.col-pay { width: 20%; }
-.col-location { width: 16%; }
-.col-status { width: 15%; }
+.col-title { width: 24%; }
+.col-company { width: 15%; }
+.col-pay { width: 18%; }
+.col-location { width: 15%; }
+.col-status { width: 21%; }
 .col-remove { width: 7%; }
+
+.search-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 18px 18px 14px;
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.search-notes > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.search-notes textarea {
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.search-notes textarea:focus {
+  outline: 3px solid rgba(15, 110, 98, 0.18);
+  border-color: var(--accent);
+}
+
+.search-notes .note {
+  min-height: 1.2em;
+  color: var(--ok);
+}
 
 .sheet th {
   padding: 14px 16px;

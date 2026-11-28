@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from auth import require_user
 
 STATUSES = (
+    "not_applied",
     "applied",
     "in_process",
     "interview",
@@ -156,6 +157,59 @@ def register_internships(app, scrape_internship):
             return jsonify({"error": "Could not load internships."}), 500
 
         return jsonify({"internships": [_item(row) for row in rows]})
+
+    @app.get("/notes")
+    def get_notes():
+        user, error = require_user()
+        if error:
+            return error
+
+        connection = _connect()
+        if connection is None:
+            return jsonify({"error": "Database is not configured."}), 503
+
+        try:
+            with connection:
+                row = connection.execute(
+                    "select body from public.user_notes where user_id = %s",
+                    (user.id,),
+                ).fetchone()
+        except psycopg.Error:
+            return jsonify({"error": "Could not load your notes."}), 500
+
+        return jsonify({"notes": row["body"] if row else ""})
+
+    @app.put("/notes")
+    def save_notes():
+        user, error = require_user()
+        if error:
+            return error
+
+        connection = _connect()
+        if connection is None:
+            return jsonify({"error": "Database is not configured."}), 503
+
+        body = request.get_json(silent=True) or {}
+        notes = str(body.get("notes") or "")
+        if len(notes) > 4000:
+            return jsonify({"error": "Keep notes under 4000 characters."}), 400
+
+        try:
+            with connection:
+                connection.execute(
+                    """
+                    insert into public.user_notes (user_id, body)
+                    values (%s, %s)
+                    on conflict (user_id) do update set
+                      body = excluded.body,
+                      updated_at = now()
+                    """,
+                    (user.id, notes),
+                )
+        except psycopg.Error:
+            return jsonify({"error": "Could not save your notes."}), 500
+
+        return jsonify({"notes": notes})
 
     @app.post("/internships")
     def add_internship():

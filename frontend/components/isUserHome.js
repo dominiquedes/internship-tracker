@@ -108,7 +108,13 @@ function IsUserHome({ onLogout }) {
   const [error, setError] = useState("");
   const [burst, setBurst] = useState(null);
   const [leaving, setLeaving] = useState(() => new Set());
+  const [notes, setNotes] = useState("");
+  const [notesHint, setNotesHint] = useState("");
   const removing = useRef(new Set());
+  const notesReady = useRef(false);
+  const lastSavedNotes = useRef("");
+  const latestNotes = useRef("");
+  latestNotes.current = notes;
 
   useEffect(() => {
     const token = readToken();
@@ -117,20 +123,69 @@ function IsUserHome({ onLogout }) {
       return;
     }
 
-    fetch(`${API_URL}/internships`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
-      .then(({ ok, data }) => {
-        if (!ok) {
-          setError(data.error || "Could not load your internships.");
+    const headers = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      fetch(`${API_URL}/internships`, { headers }).then((response) =>
+        response.json().then((data) => ({ ok: response.ok, data }))
+      ),
+      fetch(`${API_URL}/notes`, { headers }).then((response) =>
+        response.json().then((data) => ({ ok: response.ok, data }))
+      ),
+    ])
+      .then(([list, note]) => {
+        if (!list.ok) {
+          const message = list.data.error || "Could not load your internships.";
+          setError(
+            /token is expired|invalid JWT/i.test(message)
+              ? "Your login expired. Log in again."
+              : message
+          );
           return;
         }
-        setInternships(data.internships || []);
+        setInternships(list.data.internships || []);
+        const text = note.ok ? note.data.notes || "" : "";
+        lastSavedNotes.current = text;
+        notesReady.current = true;
+        setNotes(text);
+        if (!note.ok) {
+          setError(note.data.error || "Could not load your notes.");
+        }
       })
       .catch(() => setError("Could not reach the server."))
       .finally(() => setLoading(false));
   }, [navigate]);
+
+  useEffect(() => {
+    if (!notesReady.current || notes === lastSavedNotes.current) {
+      return undefined;
+    }
+    const token = readToken();
+    const handle = window.setTimeout(() => {
+      fetch(`${API_URL}/notes`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ notes }),
+      })
+        .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
+        .then(({ ok, data }) => {
+          if (!ok) {
+            setNotesHint("");
+            setError(data.error || "Could not save your notes.");
+            return;
+          }
+          if (notes !== latestNotes.current) {
+            return;
+          }
+          lastSavedNotes.current = notes;
+          setNotesHint("Saved");
+        })
+        .catch(() => setError("Could not reach the server."));
+    }, 500);
+    return () => window.clearTimeout(handle);
+  }, [notes]);
 
   useEffect(() => {
     const arrived = location.state?.arrived;
@@ -309,13 +364,25 @@ function IsUserHome({ onLogout }) {
             ? `${user.name}, double-click a cell to correct it.`
             : "Double-click a cell to correct it."}
         </p>
+        <label className="search-notes">
+          <span>What I'm looking for</span>
+          <textarea
+            value={notes}
+            placeholder="Roles, cities, pay, or anything you want to remember."
+            onChange={(event) => {
+              setNotesHint("");
+              setNotes(event.target.value);
+            }}
+          />
+          <span className="note">{notesHint}</span>
+        </label>
         <Link className="button" to="/submit">
           Add a link
         </Link>
         {error ? <p className="error">{error}</p> : null}
         {loading ? (
           <p className="note">Loading your internships.</p>
-        ) : internships.length === 0 ? (
+        ) : error && internships.length === 0 ? null : internships.length === 0 ? (
           <p className="note">Nothing saved yet. Add a posting link to start.</p>
         ) : (
           <div className="sheet-wrap">
