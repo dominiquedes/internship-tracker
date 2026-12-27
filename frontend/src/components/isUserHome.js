@@ -110,6 +110,9 @@ function IsUserHome({ onLogout }) {
   const [leaving, setLeaving] = useState(() => new Set());
   const [notes, setNotes] = useState("");
   const [notesHint, setNotesHint] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const removing = useRef(new Set());
   const notesReady = useRef(false);
   const lastSavedNotes = useRef("");
@@ -345,6 +348,29 @@ function IsUserHome({ onLogout }) {
     }
   }
 
+  const needle = query.trim().toLowerCase();
+  const visible = internships.filter((internship) => {
+    if (statusFilter !== "all" && internship.status !== statusFilter) {
+      return false;
+    }
+    if (!needle) {
+      return true;
+    }
+    const haystack = [internship.title, internship.company, internship.location, internship.pay]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  }).sort((left, right) => {
+    if (sortBy === "company") {
+      return (left.company || "").localeCompare(right.company || "");
+    }
+    if (sortBy === "title") {
+      return (left.title || "").localeCompare(right.title || "");
+    }
+    return 0;
+  });
+
   return (
     <main className="page">
       {burst ? <StatusBurst key={burst.token} kind={burst.kind} /> : null}
@@ -380,10 +406,57 @@ function IsUserHome({ onLogout }) {
           Add a link
         </Link>
         {error ? <p className="error">{error}</p> : null}
+        {loading || internships.length === 0 ? null : (
+          <div className="sheet-tools">
+            <div className="sheet-tool-row">
+              <label>
+                Search
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Title, company, pay, or location"
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <label>
+                Sort
+                <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                  <option value="newest">Newest first</option>
+                  <option value="company">Company A to Z</option>
+                  <option value="title">Job title A to Z</option>
+                </select>
+              </label>
+            </div>
+            <div className="status-filters" role="group" aria-label="Filter by status">
+              <button
+                type="button"
+                className={statusFilter === "all" ? "is-active" : "secondary"}
+                onClick={() => setStatusFilter("all")}
+              >
+                All {internships.length}
+              </button>
+              {STAGES.map((stage) => {
+                const count = internships.filter((item) => item.status === stage.id).length;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    className={statusFilter === stage.id ? "is-active" : "secondary"}
+                    onClick={() => setStatusFilter(stage.id)}
+                  >
+                    {stage.label} {count}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {loading ? (
           <p className="note">Loading your internships.</p>
         ) : error && internships.length === 0 ? null : internships.length === 0 ? (
           <p className="note">Nothing saved yet. Add a posting link to start.</p>
+        ) : visible.length === 0 ? (
+          <p className="note">No applications match that search.</p>
         ) : (
           <div className="sheet-wrap">
             <table className="sheet">
@@ -408,7 +481,7 @@ function IsUserHome({ onLogout }) {
                 </tr>
               </thead>
               <tbody>
-                {internships.map((internship) => (
+                {visible.map((internship) => (
                   <tr className={rowClass(internship)} key={internship.id}>
                     <td>
                       <div className="title-cell">
