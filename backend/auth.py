@@ -19,6 +19,7 @@ KEY_NAMES = (
     "SUPABASE_ANON_KEY",
     "SUPABASE_PUBLISHABLE_KEY",
 )
+LOCAL_SITE_URL = "http://localhost:3000"
 
 
 def _env_value(names):
@@ -27,6 +28,10 @@ def _env_value(names):
         if value:
             return value
     return None
+
+
+def _frontend_url():
+    return (_env_value(("SITE_URL",)) or LOCAL_SITE_URL).rstrip("/")
 
 
 def _credentials():
@@ -136,7 +141,7 @@ def register_auth(app):
                 "password": password,
                 "options": {
                     "data": {"full_name": name},
-                    "email_redirect_to": "http://localhost:3000",
+                    "email_redirect_to": _frontend_url(),
                 },
             })
         except AuthError as error:
